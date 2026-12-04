@@ -1,1 +1,17 @@
+{
+  "updatedAt": null,
+  "checkedAt": null,
+  "draws": [
+    {
+      "round": 1252,
+      "date": "2026-11-28",
+      "nums": [9, 19, 23, 28, 33, 44],
+      "bonus": 43,
+      "source": "초기 데이터 (공식 재확인 전)",
+      "verified": false,
+      "collectedAt": "2026-12-04T00:00:00+09:00"
+    }
+  ],
+  "log": []
+}
 
