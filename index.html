@@ -38,6 +38,15 @@ input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;ba
 .k-win{border-left:5px solid var(--acc)}.k-rec{border-left:5px solid #2f6fd6}.k-me{border-left:5px solid #e0a800}
 .tag.win{background:var(--acc);color:var(--accx);border-color:var(--acc)}.tag.rec{background:#2f6fd6;color:#fff;border-color:#2f6fd6}.tag.me{background:#e0a800;color:#2b2200;border-color:#e0a800}
 .blk{margin:22px 0}.blk .card{margin:8px 0}.g6{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.g6 input{padding:8px 2px;text-align:center}
+.rk{font-weight:700;padding:3px 10px;border-radius:99px;font-size:13px;color:#fff;background:#8a90a0}.rk.r1{background:#c9970a}.rk.r2{background:#d64545}.rk.r3{background:#2f6fd6}.rk.r4{background:#2e9d5b}.rk.r5{background:#6b55c9}.rk.r0{background:transparent;color:var(--mut);border:1px solid var(--line);font-weight:600}
+.cd{font-size:26px;font-weight:800;letter-spacing:1px;margin:2px 0 4px;font-variant-numeric:tabular-nums}
+.pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:10px}
+.pn{border-radius:50%;aspect-ratio:1;padding:0;font-weight:700;color:#fff;border:0;font-size:14px;line-height:1;opacity:.4;box-shadow:inset 0 -3px 5px rgba(0,0,0,.2)}
+.pn.ky{background:#e0a800;color:#2b2200}.pn.ku{background:#2f6fd6}.pn.kr{background:#d64545}.pn.kg{background:#6f7684}.pn.kn{background:#2e9d5b}
+.pn.sel{opacity:1;outline:3px solid var(--ink);outline-offset:1px}
+.slot{display:flex;gap:10px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px;margin:4px 0;cursor:pointer}.slot.on{border-color:var(--acc);background:var(--bg)}.slot .balls{flex:1;min-height:30px}
+.bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;width:100%}.bar i{display:block;height:100%;background:var(--acc)}
+.sgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:10px}.sc{display:flex;flex-direction:column;align-items:center;gap:4px}
 </style>
 </head>
 <body>
@@ -68,7 +77,15 @@ function cls(n){return n<=10?"y":n<=20?"u":n<=30?"r":n<=40?"g":"n"}
 function ball(n,o={}){return `<span class="b ${cls(n)} ${o.hit?"hit":""} ${o.sm?"sm":""}">${n}</span>`}
 function draw6(){const p=[];while(p.length<6){const n=1+Math.floor(Math.random()*45);if(!p.includes(n))p.push(n)}return p.sort((a,b)=>a-b)}
 function mkRec(target,kind){return{id:"r-"+target+"-"+kind+"-"+Date.now(),target,base:latest(),kind,createdAt:now(),method:"무작위 5게임 (추천 전략 규칙 미확정 · 필터 없음)",labels:[1,2,3,4,5].map(i=>"게임 "+i),games:[1,2,3,4,5].map(draw6),}}
-function ensureNext(){const t=latest()+1;if(!S.recs.some(r=>r.target===t)){S.recs.push(mkRec(t,"auto"));save()}}
+function ensureNext(){const t=latest()+1;S.autoDone=S.autoDone||{};
+ if(S.recs.some(r=>r.target===t)){if(!S.autoDone[t]){S.autoDone[t]=true;save()}return}
+ if(!S.autoDone[t]){S.recs.push(mkRec(t,"auto"));S.autoDone[t]=true;save()}}
+function pad2(n){return String(n).padStart(2,"0")}
+function cdText(){const L=latest(),b=new Date(S.draws[L].date+"T00:00:00Z");b.setUTCDate(b.getUTCDate()+7);
+ const ms=new Date(b.toISOString().slice(0,10)+"T20:45:00+09:00")-Date.now();
+ if(ms<=0)return"추첨 진행됨 · 결과 반영 대기";
+ const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4),sec=Math.floor(ms%6e4/1e3);
+ return"D-"+d+" "+pad2(h)+":"+pad2(m)+":"+pad2(sec)}
 function result(g,d){const m=g.filter(n=>d.nums.includes(n));return{m,bonus:g.includes(d.bonus)&&!m.includes(d.bonus)}}
 function copy(t){const done=()=>{flash="복사했습니다: "+t;render()};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fb);else fb();
@@ -92,7 +109,7 @@ function vHome(){
  return `<div class="card"><h2>제${L}회 당첨번호 <span class="tag ${d.verified?"ok":""}">${d.verified?"검증됨":"공식 결과 재확인 필요"}</span></h2>
  <div class="sub">추첨일 ${d.date} · 출처 ${d.source&&!/^http/.test(d.source)?d.source:"동행복권"}</div>
  <div class="balls" style="margin-top:10px">${d.nums.map(n=>ball(n)).join("")}<span class="plus">+</span>${ball(d.bonus)}</div></div>
- <div class="card"><h2>다음 추천 회차: 제${next}회</h2>
+ <div class="card"><h2>다음 추천 회차: 제${next}회</h2><div class="cd" id="cd">${cdText()}</div><div class="sub">${dateOf(next)} 20:45 추첨</div>
  ${rec?`<div class="sub">생성 ${kst(rec.createdAt)}</div>`+rec.games.map((g,i)=>`<div class="g"><span class="lab">${i+1}</span><div class="balls">${g.map(n=>ball(n,{sm:1})).join("")}</div></div>`).join(""):"아직 없습니다."}
  <div class="row" style="margin-top:8px"><button class="s" onclick="go('pick')">추천 화면으로</button></div></div>
  <div class="card"><h2>자동 업데이트 상태</h2><div class="sub">마지막 처리: ${S.log[0]?kst(S.log[0].at)+" · 제"+S.log[0].round+"회 "+S.log[0].result:"기록 없음"}<br>${S.sync?S.sync.msg:"자동 수집 데이터 확인 중…"}<br>GitHub Actions가 매주 토요일 밤 갱신하며, 수동 입력도 설정 화면에서 가능합니다.</div></div>`}
@@ -103,12 +120,30 @@ function dateOf(n){const d=S.draws[n];if(d)return fmtD(d.date);
  const b=new Date(S.draws[L].date+"T00:00:00Z");b.setUTCDate(b.getUTCDate()+7*(n-L));return fmtD(b.toISOString().slice(0,10))+" 예정"}
 const KN={legacy:"기존 기록",auto:"자동 생성",manual:"직접 생성"};
 function copyAll(id){const r=[...S.recs,...S.mine].find(x=>x.id===id);copy(r.games.map((g,i)=>`${r.labels[i]}: ${g.join(", ")}`).join("\n"))}
-function delMine(id){if(confirm("이 번호 기록을 삭제할까요?")){S.mine=S.mine.filter(x=>x.id!==id);save();flash="삭제했습니다.";render()}}
+function rankOf(res){const k=res.m.length;return k===6?1:k===5&&res.bonus?2:k===5?3:k===4?4:k===3?5:0}
+function delAny(id){const me=S.mine.some(x=>x.id===id),arr=me?S.mine:S.recs,r=arr.find(x=>x.id===id);
+ if(!confirm("이 "+(me?"내 번호":"추천")+" 기록을 삭제할까요? 삭제 후에는 되돌릴 수 없습니다."))return;
+ if(me)S.mine=S.mine.filter(x=>x.id!==id);else{S.recs=S.recs.filter(x=>x.id!==id);S.autoDone=S.autoDone||{};S.autoDone[r.target]=true}
+ if(window._edit===id)window._edit=null;save();flash="삭제했습니다.";render()}
+function startEdit(id){window._edit=id;render()}
+function cancelEdit(){window._edit=null;render()}
+function saveEdit(id){const me=S.mine.some(x=>x.id===id),r=(me?S.mine:S.recs).find(x=>x.id===id);
+ const rows=[...document.querySelectorAll(".erow")],games=[],labels=[],err=[];
+ rows.forEach((row,i)=>{const v=[...row.querySelectorAll("input")].map(x=>x.value.trim());if(v.every(x=>x===""))return;const n=v.map(Number);
+  if(v.some(x=>x==="")||n.some(x=>!Number.isInteger(x)||x<1||x>45)||new Set(n).size!==6){err.push((i+1)+"번째 줄은 1~45 사이 서로 다른 번호 6개여야 합니다.");return}
+  games.push(n.sort((a,b)=>a-b));labels.push(r.labels[i])});
+ if(!games.length&&!err.length)err.push("한 줄 이상 남아야 합니다. 전체를 지우려면 삭제를 사용하세요.");
+ if(err.length){document.getElementById("em").textContent=err.join(" ");return}
+ r.games=games;r.labels=labels;r.editedAt=now();window._edit=null;save();flash="수정했습니다.";render()}
+function editCard(r,me){return `<div class="card ${me?"k-me":"k-rec"}"><b>제${r.target}회 ${me?"내 번호":"추천번호"} 수정</b><div class="sub">줄마다 1~45의 서로 다른 번호 6개. 줄을 모두 비우면 그 게임이 삭제됩니다.</div>
+ ${r.games.map((g,i)=>`<div class="g" style="gap:6px;border:0;padding:3px 0"><span class="lab">${String(r.labels[i]).replace("게임 ","")}</span><div class="g6 erow" style="flex:1">${g.map(n=>`<input inputmode="numeric" maxlength="2" value="${n}">`).join("")}</div></div>`).join("")}
+ <div class="row" style="margin-top:8px"><button class="s p" onclick="saveEdit('${r.id}')">저장</button><button class="s" onclick="cancelEdit()">취소</button></div><div id="em" class="msg e"></div></div>`}
 function setCard(r,withRes,me,o){o=o||{};const d=S.draws[r.target];
+ if(window._edit===r.id)return editCard(r,me);
  return `<div class="card ${me?"k-me":"k-rec"}"><div class="row" style="justify-content:space-between"><div class="row" style="gap:6px">${o.round?`<b>제${r.target}회</b><span class="sub">${dateOf(r.target)}</span>`:""}<span class="tag ${me?"me":"rec"}">${me?"내가 입력":"추천 · "+KN[r.kind]}</span></div>
- <div class="row" style="gap:6px"><button class="s" onclick="copyAll('${r.id}')">전체 복사</button>${o.del?`<button class="s" onclick="delMine('${r.id}')">삭제</button>`:""}</div></div>
- <div class="sub">${kst(r.createdAt)}${me?"":" · "+r.method}</div>
- ${r.games.map((g,i)=>{const res=d&&withRes?result(g,d):null;return `<div class="g"><span class="lab">${String(r.labels[i]).replace("게임 ","")}</span><div class="balls">${g.map(n=>ball(n,{sm:1,hit:res&&res.m.includes(n)})).join("")}</div>${res?`<span class="tag ${res.m.length>=3?"ok":""}">본번호 ${res.m.length}개${res.bonus?" + 보너스":""}</span>`:`<button class="s" onclick="copy('${g.join(", ")}')">복사</button>`}</div>`}).join("")}</div>`}
+ <div class="row" style="gap:6px"><button class="s" onclick="copyAll('${r.id}')">전체 복사</button><button class="s" onclick="startEdit('${r.id}')">수정</button><button class="s" onclick="delAny('${r.id}')">삭제</button></div></div>
+ <div class="sub">${kst(r.createdAt)}${me?"":" · "+r.method}${r.editedAt?" · 수정 "+kst(r.editedAt):""}</div>
+ ${r.games.map((g,i)=>{const res=d&&withRes?result(g,d):null;const rk=res?rankOf(res):0;return `<div class="g"><span class="lab">${String(r.labels[i]).replace("게임 ","")}</span><div class="balls">${g.map(n=>ball(n,{sm:1,hit:res&&res.m.includes(n)})).join("")}</div>${res?`<span class="rk r${rk}">${rk?rk+"등":"낙첨"}</span><span class="sub">본번호 ${res.m.length}개${res.bonus?" + 보너스":""}</span>`:`<button class="s" onclick="copy('${g.join(", ")}')">복사</button>`}</div>`}).join("")}</div>`}
 function winCard(n){const d=S.draws[n];
  return `<div class="card k-win"><div class="row" style="justify-content:space-between"><div class="row" style="gap:6px"><b>제${n}회</b><span class="tag win">실제 당첨번호</span></div><span class="sub">${dateOf(n)}</span></div>${d?`<div class="balls" style="margin-top:10px">${d.nums.map(x=>ball(x,{sm:1})).join("")}<span class="plus">+</span>${ball(d.bonus,{sm:1})}</div>`:`<div class="sub" style="margin-top:6px">아직 추첨 전이거나 결과가 등록되지 않았습니다.</div>`}</div>`}
 function block(n){return `<div class="blk">${winCard(n)}${S.recs.filter(r=>r.target===n).map(r=>setCard(r,true,false)).join("")}${S.mine.filter(r=>r.target===n).map(r=>setCard(r,true,true)).join("")}</div>`}
@@ -118,13 +153,24 @@ function vPick(){
  <div class="row" style="margin-top:10px"><button class="p" id="gen">새 번호 생성</button></div><div id="confirm"></div></div>
  ${rs.slice().reverse().map(r=>setCard(r,false,false)).join("")}
  <div class="sub">번호는 재미를 위한 추천일 뿐, 당첨 확률에는 영향이 없습니다.</div>`}
+function padData(){return window._pad||(window._pad=[[],[],[],[],[]])}
+function padSlot(i){window._slot=i;render()}
+function padTap(n){const P=padData(),sl=window._slot||0,g=P[sl],k=g.indexOf(n);
+ if(k>=0)g.splice(k,1);else if(g.length<6){g.push(n);g.sort((a,b)=>a-b);if(g.length===6){const nx=P.findIndex((x,i)=>i>sl&&x.length<6);if(nx>=0)window._slot=nx}}
+ render()}
+function padClear(){padData()[window._slot||0].length=0;render()}
+function padReset(){window._pad=null;window._slot=0;render()}
+function padHTML(){const P=padData(),sl=window._slot||0,cur=P[sl];
+ return `<div>${P.map((g,i)=>`<div class="slot ${i===sl?"on":""}" onclick="padSlot(${i})"><span class="lab">${i+1}</span><div class="balls">${g.length?g.map(n=>ball(n,{sm:1})).join(""):'<span class="sub">눌러서 번호 선택</span>'}</div><span class="sub">${g.length}/6</span></div>`).join("")}</div>
+ <div class="pad">${Array.from({length:45},(_,k)=>k+1).map(n=>`<button class="pn k${cls(n)} ${cur.includes(n)?"sel":""}" onclick="padTap(${n})">${n}</button>`).join("")}</div>
+ <div class="row" style="margin-top:8px"><button class="s" onclick="padClear()">이 줄 비우기</button><button class="s" onclick="padReset()">전체 비우기</button></div>`}
 function vMine(){
  const next=latest()+1,rs=S.mine.slice().sort((a,b)=>b.target-a.target||b.createdAt.localeCompare(a.createdAt));
- return `<div class="card"><h2>내가 입력한 번호</h2><div class="sub">직접 고른(구매한) 번호를 저장하면 당첨번호와 자동 비교됩니다. 앱 추천번호와는 따로 보관되며, 빈 줄은 무시됩니다.</div>
- <div class="row" style="margin:10px 0"><span class="sub">회차</span><div style="width:90px"><input id="mr" inputmode="numeric" value="${next}"></div></div>
- ${[1,2,3,4,5].map(i=>`<div class="g" style="gap:6px;border:0;padding:3px 0"><span class="lab">${i}</span><div class="g6 mrow" style="flex:1">${[1,2,3,4,5,6].map(()=>`<input inputmode="numeric" maxlength="2">`).join("")}</div></div>`).join("")}
+ return `<div class="card"><h2>내가 입력한 번호</h2><div class="sub">번호판에서 번호를 눌러 한 줄에 6개씩 고르세요. 6개를 고르면 다음 줄로 넘어가고, 비어 있는 줄은 저장되지 않습니다.</div>
+ <div class="row" style="margin:10px 0"><span class="sub">회차</span><div style="width:90px"><input id="mr" inputmode="numeric" value="${window._mr||next}"></div><span class="sub">${dateOf(+(window._mr||next))}</span></div>
+ ${padHTML()}
  <div class="row" style="margin-top:10px"><button class="p" id="msave">저장</button></div><div id="mm" class="msg"></div></div>
- ${rs.length?rs.map(r=>setCard(r,true,true,{round:true,del:true})).join(""):`<div class="card sub">저장된 번호가 없습니다.</div>`}`}
+ ${rs.length?rs.map(r=>setCard(r,true,true,{round:true})).join(""):`<div class="card sub">저장된 번호가 없습니다.</div>`}`}
 function vCmp(){
  const rounds=[...new Set([...S.recs,...S.mine].map(r=>r.target))].filter(n=>S.draws[n]).sort((a,b)=>b-a);
  return rounds.length?rounds.map(block).join(""):`<div class="card">비교할 기록이 없습니다.</div>`}
@@ -134,7 +180,26 @@ function winRow(n){const d=S.draws[n];
 function moreH(){window._hn=(window._hn||20)+30;render()}
 function setHM(m){window._hm=m;window._hn=20;render()}
 function sortH(){window._hs=!window._hs;render()}
-function vHist(){
+const HSEG=[["all","전체"],["win","과거 당첨번호"],["mine","내 기록"],["stat","번호 통계"]];
+function segHTML(hm){return HSEG.map(([k,t])=>`<button class="s ${hm===k?"p":""}" onclick="setHM('${k}')">${t}</button>`).join("")}
+function setSR(n){window._sr=n;render()}
+function vStat(){
+ const sr=window._sr||0,ds=Object.keys(S.draws).map(Number).sort((a,b)=>b-a),L=ds[0];
+ const use=sr?ds.slice(0,sr):ds,cnt=Array(46).fill(0),last=Array(46).fill(0),N=Array.from({length:45},(_,k)=>k+1);
+ use.forEach(r=>S.draws[r].nums.forEach(n=>cnt[n]++));
+ ds.forEach(r=>S.draws[r].nums.forEach(n=>{if(r>last[n])last[n]=r}));
+ const mx=Math.max(1,...cnt.slice(1));
+ const gl=N.map(n=>({n,g:last[n]?L-last[n]:L})).sort((a,b)=>b.g-a.g||a.n-b.n).slice(0,15),gm=Math.max(1,gl[0].g);
+ const rb=[[0,"전체"],[100,"최근 100회"],[50,"최근 50회"],[20,"최근 20회"]].map(([v,t])=>`<button class="s ${sr===v?"p":""}" onclick="setSR(${v})">${t}</button>`).join("");
+ return `<div class="card"><div class="row">${segHTML("stat")}</div></div>
+ <div class="card"><h2>번호별 출현 횟수</h2><div class="row" style="margin-bottom:6px">${rb}</div><div class="sub">본번호 기준 · 대상 ${use.length}회차 (제${use[use.length-1]}~${use[0]}회)</div>
+ <div class="sgrid">${N.map(n=>`<div class="sc">${ball(n,{sm:1})}<div class="bar"><i style="width:${Math.round(cnt[n]/mx*100)}%"></i></div><span class="sub">${cnt[n]}회</span></div>`).join("")}</div></div>
+ <div class="card"><h2>번호별 미출현 기간 TOP 15</h2><div class="sub">마지막으로 나온 회차 이후 지난 회차 수 (본번호 기준, 전체 수록 회차)</div>
+ ${gl.map(x=>`<div class="g" style="gap:8px"><span>${ball(x.n,{sm:1})}</span><div class="bar" style="flex:1"><i style="width:${Math.round(x.g/gm*100)}%"></i></div><span style="width:64px;text-align:right">${x.g}회째</span></div>`).join("")}</div>
+ <div class="sub">과거 기록을 보여주는 참고용 통계이며, 다음 당첨번호와는 무관합니다.</div>
+ ${ds.length<20?`<div class="msg e">수록 회차가 적어 통계가 부정확합니다. 자동 수집을 실행해 과거 회차를 채워 주세요.</div>`:""}`}
+function vHist(){return window._hm==="stat"?vStat():vHistList()}
+function vHistList(){
  const hm=window._hm||"all",q=(window._q||"").replace(/[^\d-]/g,""),hn=window._hn||20;
  const nq=[...new Set((window._nq||"").split(/[^\d]+/).filter(Boolean).map(Number))].filter(n=>n>=1&&n<=45);
  const mineSet=new Set([...S.recs,...S.mine].map(r=>r.target));
@@ -143,7 +208,7 @@ function vHist(){
  all=all.filter(n=>(!q||String(n).includes(q)||(S.draws[n]&&S.draws[n].date.includes(q)))&&(!nq.length||(S.draws[n]&&nq.every(x=>S.draws[n].nums.includes(x)))));
  all.sort((a,b)=>window._hs?a-b:b-a);
  const shown=all.slice(0,hn);
- const seg=[["all","전체"],["win","과거 당첨번호"],["mine","내 기록"]].map(([k,t])=>`<button class="s ${hm===k?"p":""}" onclick="setHM('${k}')">${t}</button>`).join("");
+ const seg=segHTML(hm);
  const item=n=>hm!=="win"&&(mineSet.has(n)||!S.draws[n])?block(n):winRow(n);
  return `<div class="card"><div class="row">${seg}<button class="s" onclick="sortH()" style="margin-left:auto">${window._hs?"오래된순":"최신순"}</button></div>
  <div class="row" style="margin-top:10px"><div style="flex:1;min-width:150px"><input id="q" placeholder="회차·날짜 (예: 1252, 2026-11)" value="${q}"></div><div style="flex:1;min-width:150px"><input id="nq" placeholder="포함 번호 (예: 7, 19, 33)" value="${(window._nq||"").replace(/[^\d,\s]/g,"")}"></div></div>
@@ -171,16 +236,15 @@ function render(){
  if($("gen"))$("gen").onclick=()=>{$("confirm").innerHTML=`<div class="msg">정말 새 조합을 추가할까요? 기존 조합은 그대로 보관됩니다.<div class="row" style="margin-top:6px"><button class="s p" id="yes">추가</button><button class="s" id="no">취소</button></div></div>`;
   $("yes").onclick=()=>{S.recs.push(mkRec(latest()+1,"manual"));save();flash="새 5게임을 추가했습니다.";render()};$("no").onclick=()=>{$("confirm").innerHTML=""}};
  ["q","nq"].forEach(id=>{if($(id))$(id).oninput=e=>{window[id==="q"?"_q":"_nq"]=e.target.value;window._hn=20;const p=e.target.selectionStart;render();const n=$(id);n.focus();n.setSelectionRange(p,p)}});
+ if($("mr"))$("mr").oninput=e=>{window._mr=e.target.value};
  if($("msave"))$("msave").onclick=()=>{
   const round=+$("mr").value,games=[],err=[];
-  document.querySelectorAll(".mrow").forEach((row,i)=>{const v=[...row.querySelectorAll("input")].map(x=>x.value.trim());
-   if(v.every(x=>x===""))return;const n=v.map(Number);
-   if(v.some(x=>x==="")||n.some(x=>!Number.isInteger(x)||x<1||x>45)||new Set(n).size!==6){err.push(i+1+"번째 줄은 1~45 사이 서로 다른 번호 6개여야 합니다.");return}
-   games.push(n.sort((a,b)=>a-b))});
+  padData().forEach((g,i)=>{if(!g.length)return;if(g.length!==6){err.push((i+1)+"번째 줄은 6개를 모두 선택하세요.");return}games.push(g.slice().sort((x,y)=>x-y))});
   if(!Number.isInteger(round)||round<1)err.push("회차를 입력하세요.");
-  if(!games.length&&!err.length)err.push("번호를 한 줄 이상 입력하세요.");
+  if(!games.length&&!err.length)err.push("번호를 한 줄 이상 선택하세요.");
   if(err.length){$("mm").className="msg e";$("mm").textContent=err.join(" ");return}
-  S.mine.push({id:"m-"+round+"-"+Date.now(),target:round,createdAt:now(),kind:"mine",labels:games.map((_,i)=>String(i+1)),games});save();flash="제"+round+"회 내 번호 "+games.length+"게임을 저장했습니다.";render()};
+  S.mine.push({id:"m-"+round+"-"+Date.now(),target:round,createdAt:now(),kind:"mine",labels:games.map((_,i)=>String(i+1)),games});
+  window._pad=null;window._slot=0;window._mr="";save();flash="제"+round+"회 내 번호 "+games.length+"게임을 저장했습니다.";render()};
  if($("add"))$("add").onclick=()=>{const f={round:$("fr").value,date:$("fd").value,nums:[...document.querySelectorAll(".fn")].map(i=>i.value),bonus:$("fb").value};
   const e=addDraw(f);if(e.length){$("fm").className="msg e";$("fm").textContent=e.join(" ")}else{flash="제"+f.round+"회 결과를 저장하고 비교했습니다.";go("cmp")}};
 }
@@ -210,6 +274,7 @@ async function sync(){
  render();
 }
 sync();
+setInterval(()=>{const e=document.getElementById("cd");if(e)e.textContent=cdText()},1000);
 </script>
 </body>
 </html>
