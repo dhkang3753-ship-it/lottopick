@@ -1,17 +1,29 @@
 {
-  "updatedAt": null,
-  "checkedAt": null,
+  "updatedAt": "2026-12-04T07:18:33.682Z",
+  "checkedAt": "2026-12-04T07:18:33.682Z",
   "draws": [
     {
       "round": 1252,
       "date": "2026-11-28",
-      "nums": [9, 19, 23, 28, 33, 44],
+      "nums": [
+        9,
+        19,
+        23,
+        28,
+        33,
+        44
+      ],
       "bonus": 43,
-      "source": "초기 데이터 (공식 재확인 전)",
-      "verified": false,
-      "collectedAt": "2026-12-04T00:00:00+09:00"
+      "source": "https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do?srchLtEpsd=all",
+      "verified": true,
+      "collectedAt": "2026-12-04T07:18:33.681Z"
     }
   ],
-  "log": []
+  "log": [
+    {
+      "at": "2026-12-04T07:18:33.682Z",
+      "result": "성공",
+      "note": "제1252회 검증 완료"
+    }
+  ]
 }
-
