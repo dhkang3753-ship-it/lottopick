@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>로또픽 Lotto Pick</title>
+<style>
+:root{--bg:#faf6ec;--card:#fffdf7;--ink:#14213d;--mut:#6b7285;--line:#e6dfcc;--acc:#14213d;--accx:#faf6ec;--ok:#1f8a4c;--bad:#b3261e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c1426;--card:#142039;--ink:#f1ecde;--mut:#9aa4ba;--line:#26334f;--acc:#f1ecde;--accx:#0c1426;--ok:#4cc38a;--bad:#ff8a80}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c1426;--card:#142039;--ink:#f1ecde;--mut:#9aa4ba;--line:#26334f;--acc:#f1ecde;--accx:#0c1426;--ok:#4cc38a;--bad:#ff8a80}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px 90px}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.balls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.b{width:36px;height:36px;flex:0 0 auto;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1;padding:0;margin:0;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;color:#fff;box-shadow:inset 0 -3px 5px rgba(0,0,0,.2)}
+.b.y{background:#e0a800;color:#2b2200}.b.u{background:#2f6fd6}.b.r{background:#d64545}.b.g{background:#6f7684}.b.n{background:#2e9d5b}
+.b.hit{outline:3px solid var(--ok);outline-offset:2px}.b.sm{width:30px;height:30px;font-size:13px;line-height:1}
+.plus{color:var(--mut);font-weight:700}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px}
+button.p{background:var(--acc);color:var(--accx);border-color:var(--acc)}
+button.s{padding:5px 9px;font-size:13px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;max-width:150px;border:0;border-radius:0;background:none;padding:12px 4px;font-size:13px;color:var(--mut)}
+nav button.on{color:var(--ink);font-weight:700;border-top:3px solid var(--acc)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.tag.ok{color:var(--ok);border-color:var(--ok)}.tag.bad{color:var(--bad);border-color:var(--bad)}
+.lab{width:26px;font-weight:700;color:var(--mut)}
+input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.msg{margin-top:8px;font-size:14px}.msg.e{color:var(--bad)}.msg.o{color:var(--ok)}
+.g{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}.g:first-of-type{border-top:0}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row" style="justify-content:space-between"><div><h1>로또픽 <span class="sub">Lotto Pick</span></h1><div class="sub">개인용 추천 기록 · 당첨 결과 비교</div></div><button class="s" id="theme">🌓</button></div>
+  <div id="view"></div>
+</div>
+<nav id="nav"></nav>
+<script>
+"use strict";
+const KEY="lottopick:v1";
+const TABS=[["home","홈"],["pick","추천"],["cmp","비교"],["hist","이력"],["set","설정"]];
+const LEG=["A","B","C","D","E"];
+const SEED={
+ draws:{1252:{round:1252,date:"2026-11-28",nums:[9,19,23,28,33,44],bonus:43,source:"초기 데이터",verified:false,collectedAt:"2026-12-04T00:00:00+09:00"}},
+ recs:[{id:"r-1252-legacy",target:1252,base:1251,kind:"legacy",createdAt:"2026-11-21T00:00:00+09:00",method:"기존 추천 전략 A~E (세부 규칙 미확정)",labels:LEG,
+  games:[[5,9,22,23,32,41],[3,9,14,19,34,43],[4,13,21,28,35,42],[32,34,37,39,42,45],[9,12,18,27,34,40]]}],
+ log:[]};
+let S=load(),tab=location.hash.slice(1)||"home",flash="";
+if(!TABS.some(t=>t[0]===tab))tab="home";
+function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return JSON.parse(JSON.stringify(SEED))}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){flash="이 환경에서는 저장이 되지 않을 수 있습니다."}}
+const latest=()=>Math.max(...Object.keys(S.draws).map(Number));
+const now=()=>new Date().toISOString();
+const kst=s=>s?new Date(s).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"-";
+function cls(n){return n<=10?"y":n<=20?"u":n<=30?"r":n<=40?"g":"n"}
+function ball(n,o={}){return `<span class="b ${cls(n)} ${o.hit?"hit":""} ${o.sm?"sm":""}">${n}</span>`}
+function draw6(){const p=[];while(p.length<6){const n=1+Math.floor(Math.random()*45);if(!p.includes(n))p.push(n)}return p.sort((a,b)=>a-b)}
+function mkRec(target,kind){return{id:"r-"+target+"-"+kind+"-"+Date.now(),target,base:latest(),kind,createdAt:now(),method:"무작위 5게임 (추천 전략 규칙 미확정 · 필터 없음)",labels:[1,2,3,4,5].map(i=>"게임 "+i),games:[1,2,3,4,5].map(draw6),}}
+function ensureNext(){const t=latest()+1;if(!S.recs.some(r=>r.target===t)){S.recs.push(mkRec(t,"auto"));save()}}
+function result(g,d){const m=g.filter(n=>d.nums.includes(n));return{m,bonus:g.includes(d.bonus)&&!m.includes(d.bonus)}}
+function copy(t){const done=()=>{flash="복사했습니다: "+t;render()};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fb);else fb();
+ function fb(){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(e){}a.remove();done()}}
+function addDraw(f){
+ const round=+f.round,nums=f.nums.map(Number),bonus=+f.bonus,all=[...nums,bonus],err=[];
+ if(!Number.isInteger(round)||round<1)err.push("회차가 올바르지 않습니다.");
+ if(S.draws[round])err.push("이미 등록된 회차입니다.");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(f.date))err.push("추첨일을 입력하세요.");
+ if(all.some(n=>!Number.isInteger(n)||n<1||n>45))err.push("번호는 1~45 사이의 정수여야 합니다.");
+ if(new Set(nums).size!==6)err.push("본번호 6개는 서로 달라야 합니다.");
+ if(new Set(all).size!==7)err.push("보너스 번호가 본번호와 겹칩니다.");
+ if(err.length)return err;
+ S.draws[round]={round,date:f.date,nums:nums.sort((a,b)=>a-b),bonus,source:"수동 입력",verified:false,collectedAt:now()};
+ S.log.unshift({at:now(),round,result:"성공",note:"수동 입력 후 자동 비교, 다음 회차 추천 확인"});
+ ensureNext();save();return[];
+}
+function head(){return `${flash?`<div class="msg o">${flash}</div>`:""}`}
+function vHome(){
+ const L=latest(),d=S.draws[L],next=L+1,rec=S.recs.find(r=>r.target===next);
+ return `<div class="card"><h2>제${L}회 당첨번호 <span class="tag ${d.verified?"ok":""}">${d.verified?"검증됨":"공식 결과 재확인 필요"}</span></h2>
+ <div class="sub">추첨일 ${d.date} · 출처 ${d.source}</div>
+ <div class="balls" style="margin-top:10px">${d.nums.map(n=>ball(n)).join("")}<span class="plus">+</span>${ball(d.bonus)}</div></div>
+ <div class="card"><h2>다음 추천 회차: 제${next}회</h2>
+ ${rec?`<div class="sub">생성 ${kst(rec.createdAt)}</div>`+rec.games.map((g,i)=>`<div class="g"><span class="lab">${i+1}</span><div class="balls">${g.map(n=>ball(n,{sm:1})).join("")}</div></div>`).join(""):"아직 없습니다."}
+ <div class="row" style="margin-top:8px"><button class="s" onclick="go('pick')">추천 화면으로</button></div></div>
+ <div class="card"><h2>자동 업데이트 상태</h2><div class="sub">마지막 처리: ${S.log[0]?kst(S.log[0].at)+" · 제"+S.log[0].round+"회 "+S.log[0].result:"기록 없음"}<br>${S.sync?S.sync.msg:"자동 수집 데이터 확인 중…"}<br>GitHub Actions가 매주 토요일 밤 갱신하며, 수동 입력도 설정 화면에서 가능합니다.</div></div>`}
+function recHTML(r,withRes){
+ const d=S.draws[r.target];
+ return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">제${r.target}회 · ${r.kind==="legacy"?"기존 기록":r.kind==="auto"?"자동 생성":"직접 생성"}</h2>
+ <button class="s" onclick="copyAll('${r.id}')">전체 복사</button></div><div class="sub">${kst(r.createdAt)} · ${r.method}</div>
+ ${r.games.map((g,i)=>{const res=d&&withRes?result(g,d):null;
+  return `<div class="g"><span class="lab">${String(r.labels[i]).replace("게임 ","")}</span><div class="balls">${g.map(n=>ball(n,{sm:1,hit:res&&res.m.includes(n)})).join("")}</div>
+  ${res?`<span class="tag ${res.m.length>=3?"ok":""}">본번호 ${res.m.length}개${res.bonus?" + 보너스":""}</span>`:`<button class="s" onclick="copy('${g.join(", ")}')">복사</button>`}</div>`}).join("")}</div>`}
+function copyAll(id){const r=S.recs.find(x=>x.id===id);copy(r.games.map((g,i)=>`${r.labels[i]}: ${g.join(", ")}`).join("\n"))}
+function vPick(){
+ const next=latest()+1,rs=S.recs.filter(r=>r.target===next);
+ return `<div class="card"><h2>제${next}회 추천</h2><div class="sub">앱을 열거나 새로고침해도 번호는 바뀌지 않습니다. 아래 버튼을 누를 때만 별도 조합이 추가됩니다. 기존 조합은 삭제되지 않습니다.</div>
+ <div class="row" style="margin-top:10px"><button class="p" id="gen">새 번호 생성</button></div><div id="confirm"></div></div>
+ ${rs.slice().reverse().map(r=>recHTML(r,false)).join("")}
+ <div class="sub">번호는 재미를 위한 추천일 뿐, 당첨 확률에는 영향이 없습니다.</div>`}
+function vCmp(){
+ const rs=S.recs.filter(r=>S.draws[r.target]).sort((a,b)=>b.target-a.target);
+ return rs.length?rs.map(r=>{const d=S.draws[r.target];return `<div class="card"><h2>제${r.target}회 당첨번호</h2><div class="balls">${d.nums.map(n=>ball(n,{sm:1})).join("")}<span class="plus">+</span>${ball(d.bonus,{sm:1})}</div></div>${recHTML(r,true)}`}).join(""):`<div class="card">비교할 기록이 없습니다.</div>`}
+function vHist(){
+ const q=(window._q||"").trim();
+ const rs=S.recs.filter(r=>!q||String(r.target).includes(q)).sort((a,b)=>b.target-a.target||b.createdAt.localeCompare(a.createdAt));
+ const tot={};S.recs.forEach(r=>{const d=S.draws[r.target];if(d)r.games.forEach(g=>{const k=result(g,d).m.length;tot[k]=(tot[k]||0)+1})});
+ return `<div class="card"><input id="q" inputmode="numeric" placeholder="회차 검색 (예: 1252)" value="${q.replace(/[^\d]/g,"")}">
+ <div class="sub" style="margin-top:8px">누적 적중 분포: ${Object.keys(tot).length?Object.keys(tot).sort().map(k=>`${k}개 ${tot[k]}게임`).join(" · "):"비교된 게임 없음"}</div></div>
+ ${rs.map(r=>recHTML(r,true)).join("")||`<div class="card">결과 없음</div>`}`}
+function vSet(){
+ const L=latest();
+ return `<div class="card"><h2>당첨번호 입력 (수동 갱신)</h2><div class="sub">동행복권 공식 결과를 보고 입력하세요. 검증 통과 시 저장 → 추천번호와 자동 비교 → 다음 회차 5게임 1회 생성이 이어집니다.</div>
+ <div class="row" style="margin:10px 0"><div style="width:90px"><input id="fr" inputmode="numeric" placeholder="회차" value="${L+1}"></div><div style="flex:1;min-width:150px"><input id="fd" type="date"></div></div>
+ <div class="grid">${[1,2,3,4,5,6].map(i=>`<input class="fn" inputmode="numeric" placeholder="${i}">`).join("")}<input id="fb" inputmode="numeric" placeholder="보너스"></div>
+ <div class="row" style="margin-top:10px"><button class="p" id="add">저장하고 비교</button></div><div id="fm" class="msg"></div></div>
+ <div class="card"><h2>추천 방식</h2><div class="sub">기존 A~E 전략의 세부 규칙은 확인되지 않아 <b>미확정</b> 상태입니다. 새 조합은 통계 가중치나 필터 없이 1~45에서 무작위로 6개를 뽑습니다. 확정된 규칙을 알려주시면 반영하겠습니다.</div></div>
+ <div class="card"><h2>업데이트 기록</h2>${S.log.length?S.log.slice(0,8).map(l=>`<div class="sub">${kst(l.at)} · 제${l.round}회 · ${l.result} · ${l.note}</div>`).join(""):`<div class="sub">기록 없음</div>`}
+ <div class="sub" style="margin-top:8px">데이터는 이 기기의 브라우저에만 저장됩니다. 계정 분리와 서버 예약 작업은 Floot 같은 서버 환경에서 구현해야 합니다.</div></div>`}
+function go(t){tab=t;location.hash=t;flash="";render()}
+function render(){
+ document.getElementById("nav").innerHTML=TABS.map(t=>`<button class="${t[0]===tab?"on":""}" onclick="go('${t[0]}')">${t[1]}</button>`).join("");
+ const v={home:vHome,pick:vPick,cmp:vCmp,hist:vHist,set:vSet}[tab]();
+ document.getElementById("view").innerHTML=head()+v;flash="";
+ const $=id=>document.getElementById(id);
+ if($("gen"))$("gen").onclick=()=>{$("confirm").innerHTML=`<div class="msg">정말 새 조합을 추가할까요? 기존 조합은 그대로 보관됩니다.<div class="row" style="margin-top:6px"><button class="s p" id="yes">추가</button><button class="s" id="no">취소</button></div></div>`;
+  $("yes").onclick=()=>{S.recs.push(mkRec(latest()+1,"manual"));save();flash="새 5게임을 추가했습니다.";render()};$("no").onclick=()=>{$("confirm").innerHTML=""}};
+ if($("q"))$("q").oninput=e=>{window._q=e.target.value;const p=e.target.selectionStart;render();const n=$("q");n.focus();n.setSelectionRange(p,p)};
+ if($("add"))$("add").onclick=()=>{const f={round:$("fr").value,date:$("fd").value,nums:[...document.querySelectorAll(".fn")].map(i=>i.value),bonus:$("fb").value};
+  const e=addDraw(f);if(e.length){$("fm").className="msg e";$("fm").textContent=e.join(" ")}else{flash="제"+f.round+"회 결과를 저장하고 비교했습니다.";go("cmp")}};
+}
+document.getElementById("theme").onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).colorScheme.includes("dark");r.setAttribute("data-theme",d?"light":"dark")};
+window.addEventListener("hashchange",()=>{const t=location.hash.slice(1);if(TABS.some(x=>x[0]===t)&&t!==tab){tab=t;render()}});
+ensureNext();render();
+function okDraw(d){try{const all=[...d.nums,d.bonus];return Number.isInteger(d.round)&&d.nums.length===6&&all.every(n=>Number.isInteger(n)&&n>=1&&n<=45)&&new Set(all).size===7}catch(e){return false}}
+async function sync(){
+ try{
+  const r=await fetch("data/lotto.json?t="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const j=await r.json();
+  (j.draws||[]).forEach(d=>{
+   if(!okDraw(d))return;
+   const o=S.draws[d.round];
+   const same=o&&o.nums.join()===d.nums.join()&&o.bonus===d.bonus;
+   if(same&&(o.verified||!d.verified))return;
+   S.draws[d.round]=d;
+   S.log.unshift({at:now(),round:d.round,result:"성공",note:o&&!same?"기존 입력과 달라 공식 데이터로 교체":"자동 수집 데이터 반영"});
+  });
+  S.sync={at:now(),ok:true,msg:"자동 수집 데이터 반영됨 (서버 확인 "+kst(j.checkedAt||j.updatedAt)+")"};
+  ensureNext();save();
+ }catch(e){
+  S.sync={at:now(),ok:false,msg:"자동 수집 데이터를 읽지 못했습니다. 마지막 정상 데이터를 유지합니다."};save();
+ }
+ render();
+}
+sync();
+</script>
+</body>
+</html>
