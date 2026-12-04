@@ -1,48 +1,63 @@
-// 동행복권 최신 당첨번호를 가져와 data/lotto.json 에 반영한다.
+// 동행복권 전체 회차 JSON에서 최신 당첨번호를 읽어 data/lotto.json 에 반영한다.
 // 실패하면 파일을 수정하지 않고 종료 코드 1로 끝난다 (임의 번호 생성 금지).
 import { readFileSync, writeFileSync } from "node:fs";
 
 const FILE = "data/lotto.json";
-const API = (n) => `https://www.dhlottery.co.kr/common.do?method=getLottoNumber&drwNo=${n}`;
+const API = "https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do?srchLtEpsd=all";
 const now = () => new Date().toISOString();
 
-function validate(d, n) {
-  const all = [...d.nums, d.bonus];
-  if (d.round !== n) throw new Error(`회차 불일치: 요청 ${n}, 응답 ${d.round}`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) throw new Error(`추첨일 형식 오류: ${d.date}`);
-  if (d.nums.length !== 6) throw new Error("본번호가 6개가 아닙니다");
-  if (all.some((x) => !Number.isInteger(x) || x < 1 || x > 45)) throw new Error("번호 범위(1~45) 오류");
-  if (new Set(d.nums).size !== 6) throw new Error("본번호 중복");
-  if (new Set(all).size !== 7) throw new Error("보너스 번호가 본번호와 중복");
+function normDate(v) {
+  const s = String(v ?? "").trim();
+  if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{4})[./](\d{2})[./](\d{2})$/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  throw new Error(`추첨일 형식을 알 수 없습니다: ${s}`);
 }
 
-async function fetchRound(n) {
-  const res = await fetch(API(n), {
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; lottopick-bot)", Accept: "application/json" },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status} (제${n}회)`);
-  const text = await res.text();
-  let j;
-  try { j = JSON.parse(text); }
-  catch { throw new Error(`JSON이 아닌 응답 (제${n}회): ${text.slice(0, 80).replace(/\s+/g, " ")}`); }
-  if (j.returnValue !== "success") return null; // 아직 추첨 전이거나 없는 회차
+function toDraw(r) {
   const d = {
-    round: j.drwNo,
-    date: j.drwNoDate,
-    nums: [1, 2, 3, 4, 5, 6].map((i) => j["drwtNo" + i]).sort((a, b) => a - b),
-    bonus: j.bnusNo,
-    source: API(n),
+    round: Number(r.ltEpsd),
+    date: normDate(r.ltRflYmd),
+    nums: [1, 2, 3, 4, 5, 6].map((i) => Number(r["tm" + i + "WnNo"])).sort((a, b) => a - b),
+    bonus: Number(r.bnsWnNo),
+    source: API,
     verified: true,
     collectedAt: now(),
   };
-  validate(d, n);
+  const all = [...d.nums, d.bonus];
+  if (!Number.isInteger(d.round) || d.round < 1) throw new Error(`회차 오류: ${r.ltEpsd}`);
+  if (all.some((x) => !Number.isInteger(x) || x < 1 || x > 45)) throw new Error(`제${d.round}회 번호 범위(1~45) 오류`);
+  if (new Set(d.nums).size !== 6) throw new Error(`제${d.round}회 본번호 중복`);
+  if (new Set(all).size !== 7) throw new Error(`제${d.round}회 보너스 번호가 본번호와 중복`);
   return d;
+}
+
+async function fetchAll() {
+  const res = await fetch(API, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; lottopick-bot)",
+      Accept: "application/json, text/plain, */*",
+      Referer: "https://www.dhlottery.co.kr/lt645/result",
+    },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  let j;
+  try { j = JSON.parse(text); }
+  catch { throw new Error(`JSON이 아닌 응답: ${text.slice(0, 80).replace(/\s+/g, " ")}`); }
+  const list = j?.data?.list ?? j?.list;
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new Error(`응답 구조가 달라졌습니다: ${Object.keys(j ?? {}).join(",")}`);
+  }
+  return list.map(toDraw);
 }
 
 const db = JSON.parse(readFileSync(FILE, "utf8"));
 db.draws ||= [];
 db.log ||= [];
+const official = new Map((await fetchAll()).map((d) => [d.round, d]));
 const notes = [];
 let changed = false;
 
@@ -50,7 +65,7 @@ let changed = false;
 for (let i = 0; i < db.draws.length; i++) {
   const old = db.draws[i];
   if (old.verified) continue;
-  const o = await fetchRound(old.round);
+  const o = official.get(old.round);
   if (!o) { notes.push(`제${old.round}회 공식 결과 없음`); continue; }
   const same = o.nums.join() === old.nums.join() && o.bonus === old.bonus && o.date === old.date;
   db.draws[i] = o;
@@ -58,17 +73,15 @@ for (let i = 0; i < db.draws.length; i++) {
   notes.push(same ? `제${old.round}회 검증 완료` : `제${old.round}회 초기값과 달라 공식 데이터로 교체`);
 }
 
-// 2) 새 회차 (최대 5회차까지 따라잡기)
+// 2) 새 회차 추가 (이미 있는 회차는 건너뜀)
 const have = new Set(db.draws.map((d) => d.round));
-let n = Math.max(0, ...have) + 1;
-for (let i = 0; i < 5; i++, n++) {
-  const o = await fetchRound(n);
-  if (!o) break;
-  if (have.has(n)) continue; // 중복 등록 방지
-  db.draws.push(o);
-  have.add(n);
+const max = Math.max(0, ...have);
+for (const [round, d] of [...official].sort((a, b) => a[0] - b[0])) {
+  if (round <= max || have.has(round)) continue;
+  db.draws.push(d);
+  have.add(round);
   changed = true;
-  notes.push(`제${n}회 추가`);
+  notes.push(`제${round}회 추가`);
 }
 
 db.draws.sort((a, b) => a.round - b.round);
@@ -80,3 +93,4 @@ if (changed) {
 }
 writeFileSync(FILE, JSON.stringify(db, null, 2) + "\n");
 console.log(changed ? `갱신: ${notes.join(", ")}` : "새 회차 없음");
+
