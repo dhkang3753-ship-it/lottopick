@@ -25,7 +25,7 @@ button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--lin
 button.p{background:var(--acc);color:var(--accx);border-color:var(--acc)}
 button.s{padding:5px 9px;font-size:13px}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
-nav button{flex:1;max-width:150px;border:0;border-radius:0;background:none;padding:12px 4px;font-size:13px;color:var(--mut)}
+nav button{flex:1;max-width:150px;border:0;border-radius:0;background:none;padding:12px 2px;font-size:12px;color:var(--mut)}
 nav button.on{color:var(--ink);font-weight:700;border-top:3px solid var(--acc)}
 .tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
 .tag.ok{color:var(--ok);border-color:var(--ok)}.tag.bad{color:var(--bad);border-color:var(--bad)}
@@ -35,6 +35,9 @@ input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;ba
 .msg{margin-top:8px;font-size:14px}.msg.e{color:var(--bad)}.msg.o{color:var(--ok)}
 .g{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}.g:first-of-type{border-top:0}
 .scroll{overflow-x:auto}
+.k-win{border-left:5px solid var(--acc)}.k-rec{border-left:5px solid #2f6fd6}.k-me{border-left:5px solid #e0a800}
+.tag.win{background:var(--acc);color:var(--accx);border-color:var(--acc)}.tag.rec{background:#2f6fd6;color:#fff;border-color:#2f6fd6}.tag.me{background:#e0a800;color:#2b2200;border-color:#e0a800}
+.blk{margin:22px 0}.blk .card{margin:8px 0}.g6{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.g6 input{padding:8px 2px;text-align:center}
 </style>
 </head>
 <body>
@@ -46,7 +49,7 @@ input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;ba
 <script>
 "use strict";
 const KEY="lottopick:v1";
-const TABS=[["home","홈"],["pick","추천"],["cmp","비교"],["hist","이력"],["set","설정"]];
+const TABS=[["home","홈"],["pick","추천"],["mine","내 번호"],["cmp","비교"],["hist","이력"],["set","설정"]];
 const LEG=["A","B","C","D","E"];
 const SEED={
  draws:{1252:{round:1252,date:"2026-11-28",nums:[9,19,23,28,33,44],bonus:43,source:"초기 데이터",verified:false,collectedAt:"2026-12-04T00:00:00+09:00"}},
@@ -54,6 +57,7 @@ const SEED={
   games:[[5,9,22,23,32,41],[3,9,14,19,34,43],[4,13,21,28,35,42],[32,34,37,39,42,45],[9,12,18,27,34,40]]}],
  log:[]};
 let S=load(),tab=location.hash.slice(1)||"home",flash="";
+S.mine=S.mine||[];
 if(!TABS.some(t=>t[0]===tab))tab="home";
 function load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return JSON.parse(JSON.stringify(SEED))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){flash="이 환경에서는 저장이 되지 않을 수 있습니다."}}
@@ -86,36 +90,59 @@ function head(){return `${flash?`<div class="msg o">${flash}</div>`:""}`}
 function vHome(){
  const L=latest(),d=S.draws[L],next=L+1,rec=S.recs.find(r=>r.target===next);
  return `<div class="card"><h2>제${L}회 당첨번호 <span class="tag ${d.verified?"ok":""}">${d.verified?"검증됨":"공식 결과 재확인 필요"}</span></h2>
- <div class="sub">추첨일 ${d.date} · 출처 ${d.source}</div>
+ <div class="sub">추첨일 ${d.date} · 출처 ${d.source&&!/^http/.test(d.source)?d.source:"동행복권"}</div>
  <div class="balls" style="margin-top:10px">${d.nums.map(n=>ball(n)).join("")}<span class="plus">+</span>${ball(d.bonus)}</div></div>
  <div class="card"><h2>다음 추천 회차: 제${next}회</h2>
  ${rec?`<div class="sub">생성 ${kst(rec.createdAt)}</div>`+rec.games.map((g,i)=>`<div class="g"><span class="lab">${i+1}</span><div class="balls">${g.map(n=>ball(n,{sm:1})).join("")}</div></div>`).join(""):"아직 없습니다."}
  <div class="row" style="margin-top:8px"><button class="s" onclick="go('pick')">추천 화면으로</button></div></div>
  <div class="card"><h2>자동 업데이트 상태</h2><div class="sub">마지막 처리: ${S.log[0]?kst(S.log[0].at)+" · 제"+S.log[0].round+"회 "+S.log[0].result:"기록 없음"}<br>${S.sync?S.sync.msg:"자동 수집 데이터 확인 중…"}<br>GitHub Actions가 매주 토요일 밤 갱신하며, 수동 입력도 설정 화면에서 가능합니다.</div></div>`}
-function recHTML(r,withRes){
- const d=S.draws[r.target];
- return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">제${r.target}회 · ${r.kind==="legacy"?"기존 기록":r.kind==="auto"?"자동 생성":"직접 생성"}</h2>
- <button class="s" onclick="copyAll('${r.id}')">전체 복사</button></div><div class="sub">${kst(r.createdAt)} · ${r.method}</div>
- ${r.games.map((g,i)=>{const res=d&&withRes?result(g,d):null;
-  return `<div class="g"><span class="lab">${String(r.labels[i]).replace("게임 ","")}</span><div class="balls">${g.map(n=>ball(n,{sm:1,hit:res&&res.m.includes(n)})).join("")}</div>
-  ${res?`<span class="tag ${res.m.length>=3?"ok":""}">본번호 ${res.m.length}개${res.bonus?" + 보너스":""}</span>`:`<button class="s" onclick="copy('${g.join(", ")}')">복사</button>`}</div>`}).join("")}</div>`}
-function copyAll(id){const r=S.recs.find(x=>x.id===id);copy(r.games.map((g,i)=>`${r.labels[i]}: ${g.join(", ")}`).join("\n"))}
+const WD=["일","월","화","수","목","금","토"];
+function fmtD(s){return s+"("+WD[new Date(s+"T00:00:00Z").getUTCDay()]+")"}
+function dateOf(n){const d=S.draws[n];if(d)return fmtD(d.date);
+ const L=latest();if(n<L)return"추첨일 미등록";
+ const b=new Date(S.draws[L].date+"T00:00:00Z");b.setUTCDate(b.getUTCDate()+7*(n-L));return fmtD(b.toISOString().slice(0,10))+" 예정"}
+const KN={legacy:"기존 기록",auto:"자동 생성",manual:"직접 생성"};
+function copyAll(id){const r=[...S.recs,...S.mine].find(x=>x.id===id);copy(r.games.map((g,i)=>`${r.labels[i]}: ${g.join(", ")}`).join("\n"))}
+function delMine(id){if(confirm("이 번호 기록을 삭제할까요?")){S.mine=S.mine.filter(x=>x.id!==id);save();flash="삭제했습니다.";render()}}
+function setCard(r,withRes,me,o){o=o||{};const d=S.draws[r.target];
+ return `<div class="card ${me?"k-me":"k-rec"}"><div class="row" style="justify-content:space-between"><div class="row" style="gap:6px">${o.round?`<b>제${r.target}회</b><span class="sub">${dateOf(r.target)}</span>`:""}<span class="tag ${me?"me":"rec"}">${me?"내가 입력":"추천 · "+KN[r.kind]}</span></div>
+ <div class="row" style="gap:6px"><button class="s" onclick="copyAll('${r.id}')">전체 복사</button>${o.del?`<button class="s" onclick="delMine('${r.id}')">삭제</button>`:""}</div></div>
+ <div class="sub">${kst(r.createdAt)}${me?"":" · "+r.method}</div>
+ ${r.games.map((g,i)=>{const res=d&&withRes?result(g,d):null;return `<div class="g"><span class="lab">${String(r.labels[i]).replace("게임 ","")}</span><div class="balls">${g.map(n=>ball(n,{sm:1,hit:res&&res.m.includes(n)})).join("")}</div>${res?`<span class="tag ${res.m.length>=3?"ok":""}">본번호 ${res.m.length}개${res.bonus?" + 보너스":""}</span>`:`<button class="s" onclick="copy('${g.join(", ")}')">복사</button>`}</div>`}).join("")}</div>`}
+function winCard(n){const d=S.draws[n];
+ return `<div class="card k-win"><div class="row" style="justify-content:space-between"><div class="row" style="gap:6px"><b>제${n}회</b><span class="tag win">실제 당첨번호</span></div><span class="sub">${dateOf(n)}</span></div>${d?`<div class="balls" style="margin-top:10px">${d.nums.map(x=>ball(x,{sm:1})).join("")}<span class="plus">+</span>${ball(d.bonus,{sm:1})}</div>`:`<div class="sub" style="margin-top:6px">아직 추첨 전이거나 결과가 등록되지 않았습니다.</div>`}</div>`}
+function block(n){return `<div class="blk">${winCard(n)}${S.recs.filter(r=>r.target===n).map(r=>setCard(r,true,false)).join("")}${S.mine.filter(r=>r.target===n).map(r=>setCard(r,true,true)).join("")}</div>`}
 function vPick(){
  const next=latest()+1,rs=S.recs.filter(r=>r.target===next);
- return `<div class="card"><h2>제${next}회 추천</h2><div class="sub">앱을 열거나 새로고침해도 번호는 바뀌지 않습니다. 아래 버튼을 누를 때만 별도 조합이 추가됩니다. 기존 조합은 삭제되지 않습니다.</div>
+ return `<div class="card"><h2>제${next}회 추천 <span class="sub">${dateOf(next)}</span></h2><div class="sub">앱이 만든 추천번호입니다. 앱을 열거나 새로고침해도 번호는 바뀌지 않고, 아래 버튼을 누를 때만 별도 조합이 추가됩니다. 기존 조합은 삭제되지 않습니다.</div>
  <div class="row" style="margin-top:10px"><button class="p" id="gen">새 번호 생성</button></div><div id="confirm"></div></div>
- ${rs.slice().reverse().map(r=>recHTML(r,false)).join("")}
+ ${rs.slice().reverse().map(r=>setCard(r,false,false)).join("")}
  <div class="sub">번호는 재미를 위한 추천일 뿐, 당첨 확률에는 영향이 없습니다.</div>`}
+function vMine(){
+ const next=latest()+1,rs=S.mine.slice().sort((a,b)=>b.target-a.target||b.createdAt.localeCompare(a.createdAt));
+ return `<div class="card"><h2>내가 입력한 번호</h2><div class="sub">직접 고른(구매한) 번호를 저장하면 당첨번호와 자동 비교됩니다. 앱 추천번호와는 따로 보관되며, 빈 줄은 무시됩니다.</div>
+ <div class="row" style="margin:10px 0"><span class="sub">회차</span><div style="width:90px"><input id="mr" inputmode="numeric" value="${next}"></div></div>
+ ${[1,2,3,4,5].map(i=>`<div class="g" style="gap:6px;border:0;padding:3px 0"><span class="lab">${i}</span><div class="g6 mrow" style="flex:1">${[1,2,3,4,5,6].map(()=>`<input inputmode="numeric" maxlength="2">`).join("")}</div></div>`).join("")}
+ <div class="row" style="margin-top:10px"><button class="p" id="msave">저장</button></div><div id="mm" class="msg"></div></div>
+ ${rs.length?rs.map(r=>setCard(r,true,true,{round:true,del:true})).join(""):`<div class="card sub">저장된 번호가 없습니다.</div>`}`}
 function vCmp(){
- const rs=S.recs.filter(r=>S.draws[r.target]).sort((a,b)=>b.target-a.target);
- return rs.length?rs.map(r=>{const d=S.draws[r.target];return `<div class="card"><h2>제${r.target}회 당첨번호</h2><div class="balls">${d.nums.map(n=>ball(n,{sm:1})).join("")}<span class="plus">+</span>${ball(d.bonus,{sm:1})}</div></div>${recHTML(r,true)}`}).join(""):`<div class="card">비교할 기록이 없습니다.</div>`}
+ const rounds=[...new Set([...S.recs,...S.mine].map(r=>r.target))].filter(n=>S.draws[n]).sort((a,b)=>b-a);
+ return rounds.length?rounds.map(block).join(""):`<div class="card">비교할 기록이 없습니다.</div>`}
+function dist(arr){const t={};arr.forEach(r=>{const d=S.draws[r.target];if(d)r.games.forEach(g=>{const k=result(g,d).m.length;t[k]=(t[k]||0)+1})});const ks=Object.keys(t).sort();return ks.length?ks.map(k=>`${k}개 ${t[k]}게임`).join(" · "):"비교된 게임 없음"}
+function winRow(n){const d=S.draws[n];
+ return `<div class="card k-win" style="padding:12px;margin:8px 0"><div class="row" style="justify-content:space-between"><div class="row" style="gap:6px"><b>제${n}회</b><span class="tag win">실제 당첨번호</span></div><span class="sub">${dateOf(n)}</span></div><div class="balls" style="margin-top:8px">${d.nums.map(x=>ball(x,{sm:1})).join("")}<span class="plus">+</span>${ball(d.bonus,{sm:1})}</div></div>`}
+function moreH(){window._hn=(window._hn||20)+30;render()}
 function vHist(){
- const q=(window._q||"").trim();
- const rs=S.recs.filter(r=>!q||String(r.target).includes(q)).sort((a,b)=>b.target-a.target||b.createdAt.localeCompare(a.createdAt));
- const tot={};S.recs.forEach(r=>{const d=S.draws[r.target];if(d)r.games.forEach(g=>{const k=result(g,d).m.length;tot[k]=(tot[k]||0)+1})});
- return `<div class="card"><input id="q" inputmode="numeric" placeholder="회차 검색 (예: 1252)" value="${q.replace(/[^\d]/g,"")}">
- <div class="sub" style="margin-top:8px">누적 적중 분포: ${Object.keys(tot).length?Object.keys(tot).sort().map(k=>`${k}개 ${tot[k]}게임`).join(" · "):"비교된 게임 없음"}</div></div>
- ${rs.map(r=>recHTML(r,true)).join("")||`<div class="card">결과 없음</div>`}`}
+ const q=(window._q||"").replace(/[^\d-]/g,""),hn=window._hn||20;
+ const mineSet=new Set([...S.recs,...S.mine].map(r=>r.target));
+ const all=[...new Set([...Object.keys(S.draws).map(Number),...mineSet])].sort((a,b)=>b-a);
+ const rounds=all.filter(n=>!q||String(n).includes(q)||(S.draws[n]&&S.draws[n].date.includes(q)));
+ const ds=Object.keys(S.draws).map(Number),shown=rounds.slice(0,hn);
+ return `<div class="card"><input id="q" placeholder="회차 또는 날짜 검색 (예: 1252, 2026-11)" value="${q}">
+ <div class="row" style="margin-top:8px"><span class="tag win">실제 당첨번호</span><span class="tag rec">앱 추천</span><span class="tag me">내가 입력</span></div>
+ <div class="sub" style="margin-top:8px">수록 당첨 회차 ${ds.length}개 (제${Math.min(...ds)}~${Math.max(...ds)}회)<br>누적 적중 · 추천: ${dist(S.recs)}<br>내 번호: ${dist(S.mine)}</div></div>
+ ${shown.map(n=>mineSet.has(n)||!S.draws[n]?block(n):winRow(n)).join("")||`<div class="card">결과 없음</div>`}
+ ${rounds.length>hn?`<div class="row" style="justify-content:center"><button onclick="moreH()">더 보기 (${shown.length}/${rounds.length})</button></div>`:""}`}
 function vSet(){
  const L=latest();
  return `<div class="card"><h2>당첨번호 입력 (수동 갱신)</h2><div class="sub">동행복권 공식 결과를 보고 입력하세요. 검증 통과 시 저장 → 추천번호와 자동 비교 → 다음 회차 5게임 1회 생성이 이어집니다.</div>
@@ -128,12 +155,22 @@ function vSet(){
 function go(t){tab=t;location.hash=t;flash="";render()}
 function render(){
  document.getElementById("nav").innerHTML=TABS.map(t=>`<button class="${t[0]===tab?"on":""}" onclick="go('${t[0]}')">${t[1]}</button>`).join("");
- const v={home:vHome,pick:vPick,cmp:vCmp,hist:vHist,set:vSet}[tab]();
+ const v={home:vHome,pick:vPick,mine:vMine,cmp:vCmp,hist:vHist,set:vSet}[tab]();
  document.getElementById("view").innerHTML=head()+v;flash="";
  const $=id=>document.getElementById(id);
  if($("gen"))$("gen").onclick=()=>{$("confirm").innerHTML=`<div class="msg">정말 새 조합을 추가할까요? 기존 조합은 그대로 보관됩니다.<div class="row" style="margin-top:6px"><button class="s p" id="yes">추가</button><button class="s" id="no">취소</button></div></div>`;
   $("yes").onclick=()=>{S.recs.push(mkRec(latest()+1,"manual"));save();flash="새 5게임을 추가했습니다.";render()};$("no").onclick=()=>{$("confirm").innerHTML=""}};
- if($("q"))$("q").oninput=e=>{window._q=e.target.value;const p=e.target.selectionStart;render();const n=$("q");n.focus();n.setSelectionRange(p,p)};
+ if($("q"))$("q").oninput=e=>{window._q=e.target.value;window._hn=20;const p=e.target.selectionStart;render();const n=$("q");n.focus();n.setSelectionRange(p,p)};
+ if($("msave"))$("msave").onclick=()=>{
+  const round=+$("mr").value,games=[],err=[];
+  document.querySelectorAll(".mrow").forEach((row,i)=>{const v=[...row.querySelectorAll("input")].map(x=>x.value.trim());
+   if(v.every(x=>x===""))return;const n=v.map(Number);
+   if(v.some(x=>x==="")||n.some(x=>!Number.isInteger(x)||x<1||x>45)||new Set(n).size!==6){err.push(i+1+"번째 줄은 1~45 사이 서로 다른 번호 6개여야 합니다.");return}
+   games.push(n.sort((a,b)=>a-b))});
+  if(!Number.isInteger(round)||round<1)err.push("회차를 입력하세요.");
+  if(!games.length&&!err.length)err.push("번호를 한 줄 이상 입력하세요.");
+  if(err.length){$("mm").className="msg e";$("mm").textContent=err.join(" ");return}
+  S.mine.push({id:"m-"+round+"-"+Date.now(),target:round,createdAt:now(),kind:"mine",labels:games.map((_,i)=>String(i+1)),games});save();flash="제"+round+"회 내 번호 "+games.length+"게임을 저장했습니다.";render()};
  if($("add"))$("add").onclick=()=>{const f={round:$("fr").value,date:$("fd").value,nums:[...document.querySelectorAll(".fn")].map(i=>i.value),bonus:$("fb").value};
   const e=addDraw(f);if(e.length){$("fm").className="msg e";$("fm").textContent=e.join(" ")}else{flash="제"+f.round+"회 결과를 저장하고 비교했습니다.";go("cmp")}};
 }
@@ -146,14 +183,15 @@ async function sync(){
   const r=await fetch("data/lotto.json?t="+Date.now(),{cache:"no-store"});
   if(!r.ok)throw new Error("HTTP "+r.status);
   const j=await r.json();
+  let added=0,fixed=0;
   (j.draws||[]).forEach(d=>{
    if(!okDraw(d))return;
    const o=S.draws[d.round];
    const same=o&&o.nums.join()===d.nums.join()&&o.bonus===d.bonus;
    if(same&&(o.verified||!d.verified))return;
-   S.draws[d.round]=d;
-   S.log.unshift({at:now(),round:d.round,result:"성공",note:o&&!same?"기존 입력과 달라 공식 데이터로 교체":"자동 수집 데이터 반영"});
+   S.draws[d.round]=d;if(o)fixed++;else added++;
   });
+  if(added||fixed)S.log.unshift({at:now(),round:latest(),result:"성공",note:added+"개 회차 추가"+(fixed?", "+fixed+"개 갱신/교체":"")});
   S.sync={at:now(),ok:true,msg:"자동 수집 데이터 반영됨 (서버 확인 "+kst(j.checkedAt||j.updatedAt)+")"};
   ensureNext();save();
  }catch(e){
@@ -165,3 +203,4 @@ sync();
 </script>
 </body>
 </html>
+
