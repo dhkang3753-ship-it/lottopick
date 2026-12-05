@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-04T07:58:20.343Z",
-  "checkedAt": "2026-12-04T07:58:20.343Z",
+  "updatedAt": "2026-12-05T13:41:25.478Z",
+  "checkedAt": "2026-12-05T13:41:25.478Z",
   "source": "https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do?srchLtEpsd=all",
   "draws": [
     {"round":1,"date":"2002-12-07","nums":[10,23,29,33,37,40],"bonus":16,"verified":true},
@@ -1254,9 +1254,15 @@
     {"round":1249,"date":"2026-11-07","nums":[2,11,16,25,34,35],"bonus":14,"verified":true},
     {"round":1250,"date":"2026-11-14","nums":[1,5,18,23,27,28],"bonus":8,"verified":true},
     {"round":1251,"date":"2026-11-21","nums":[14,18,19,29,40,45],"bonus":1,"verified":true},
-    {"round":1252,"date":"2026-11-28","nums":[9,19,23,28,33,44],"bonus":43,"source":"https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do?srchLtEpsd=all","verified":true,"collectedAt":"2026-12-04T07:18:33.681Z"}
+    {"round":1252,"date":"2026-11-28","nums":[9,19,23,28,33,44],"bonus":43,"source":"https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do?srchLtEpsd=all","verified":true,"collectedAt":"2026-12-04T07:18:33.681Z"},
+    {"round":1253,"date":"2026-12-05","nums":[6,12,16,20,32,41],"bonus":18,"verified":true}
   ],
   "log": [
+    {
+      "at": "2026-12-05T13:41:25.478Z",
+      "result": "성공",
+      "note": "제1253회 추가"
+    },
     {
       "at": "2026-12-04T07:58:20.343Z",
       "result": "성공",
